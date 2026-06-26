@@ -1,0 +1,186 @@
+<!-- pages/detail/detail.wxml -->
+<view class="container">
+
+  <!-- 统计卡片 -->
+  <view class="stat-card">
+    <view class="stat-title">{{title}}</view>
+    <view class="stat-row">
+      <view class="stat-block">
+        <view class="stat-num">{{totalCount}}</view>
+        <view class="stat-label">当前统计人数</view>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-block">
+        <view class="stat-num">{{filteredGroups.length}}</view>
+        <view class="stat-label">分组数</view>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-block">
+        <view class="stat-num">{{contributors.length}}</view>
+        <view class="stat-label">参与人数</view>
+      </view>
+    </view>
+
+    <!-- 筛选状态提示 -->
+    <view class="filter-tip" wx:if="{{filterMode !== 'all'}}">
+      <text class="filter-tip-text">
+        当前筛选：{{filterMode === 'mine' ? '我添加的分组' : selectedContributor.name + ' 添加的分组'}}
+      </text>
+      <view class="filter-clear" bind:tap="onFilterAll">× 清除</view>
+    </view>
+  </view>
+
+  <!-- 工具栏 -->
+  <view class="toolbar">
+    <!-- 搜索框 -->
+    <view class="search-box">
+      <text class="search-icon">🔍</text>
+        <input
+          class="search-input"
+          placeholder="搜索分组名或创建者..."
+          value="{{searchInput}}"
+          bind:input="onSearchInput"
+        />
+      <view class="search-clear" wx:if="{{searchInput}}" bind:tap="onClearSearch">×</view>
+    </view>
+
+    <!-- 查询按钮 -->
+    <view class="query-btn {{showSearchPanel ? 'active' : ''}}" bind:tap="onToggleSearchPanel">
+      <text>筛选</text>
+    </view>
+
+    <!-- 刷新 -->
+    <view class="refresh-btn-sm" bind:tap="onRefresh">↻</view>
+  </view>
+
+  <!-- 查询面板：按人筛选 -->
+  <view class="search-panel" wx:if="{{showSearchPanel}}">
+    <view class="panel-title">按添加者筛选</view>
+    <view class="contributor-list">
+      <view
+        class="contributor-item {{filterMode === 'all' ? 'selected' : ''}}"
+        bind:tap="onFilterAll"
+      >全部</view>
+      <view
+        class="contributor-item {{filterMode === 'mine' ? 'selected' : ''}}"
+        bind:tap="onFilterMine"
+      >我的</view>
+      <view
+        class="contributor-item {{filterMode === 'user' && selectedContributor && selectedContributor.openid === item.openid ? 'selected' : ''}}"
+        wx:for="{{contributors}}"
+        wx:key="openid"
+        data-contributor="{{item}}"
+        bind:tap="onSelectContributor"
+      >{{item.name}}</view>
+    </view>
+  </view>
+
+  <!-- 加载中 -->
+  <view class="loading-wrap" wx:if="{{loading}}">
+    <view class="spinner"></view>
+    <text class="loading-text">加载中...</text>
+  </view>
+
+  <!-- 分组列表 -->
+  <view class="group-list" wx:if="{{!loading}}">
+
+    <view class="empty-state" wx:if="{{filteredGroups.length === 0}}">
+      <text class="empty-icon">📋</text>
+      <text class="empty-text">
+        {{filterMode !== 'all' ? '该筛选条件下暂无分组' : '还没有分组，点击下方添加'}}
+      </text>
+    </view>
+
+    <view
+      class="group-card"
+      wx:for="{{filteredGroups}}"
+      wx:key="_id"
+    >
+      <!-- 左侧颜色条 -->
+      <view class="card-accent"></view>
+
+      <view class="card-body">
+        <view class="card-top">
+          <view class="group-name">{{item.name}}</view>
+          <view class="group-count">{{item.count}}<text class="count-unit"> 人</text></view>
+        </view>
+        <view class="card-bottom">
+          <view class="meta-left">
+            <text class="group-creator">by {{item.creatorName || '未知'}}</text>
+            <text class="mine-tag" wx:if="{{item._canEdit}}">我创建的</text>
+          </view>
+          <view class="card-actions" wx:if="{{item._canEdit}}">
+            <view
+              class="action-btn edit-btn"
+              bind:tap="onShowEditModal"
+              data-id="{{item._id}}"
+              data-name="{{item.name}}"
+              data-count="{{item.count}}"
+              data-canedit="{{item._canEdit}}"
+            >编辑</view>
+            <view
+              class="action-btn del-btn"
+              bind:tap="onDeleteGroup"
+              data-id="{{item._id}}"
+              data-name="{{item.name}}"
+              data-canedit="{{item._canEdit}}"
+            >删除</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+  </view>
+
+  <view class="bottom-placeholder"></view>
+</view>
+
+<!-- FAB -->
+<view class="fab-wrap">
+  <view class="fab-btn" bind:tap="onShowAddModal">
+    <text class="fab-plus">+</text>
+    <text class="fab-text">添加分组</text>
+  </view>
+</view>
+
+<!-- ========== 新增弹窗 ========== -->
+<view class="modal-mask" wx:if="{{showAddModal}}" bind:tap="onMaskTap">
+  <view class="modal-box" catch:tap="onModalTap">
+    <view class="modal-title">新增分组</view>
+    <view class="form-item">
+      <text class="form-label">分组名称</text>
+      <input class="form-input" placeholder="请输入分组名称" value="{{newGroupName}}" bind:input="onNewGroupNameInput" maxlength="20" focus="{{showAddModal}}"/>
+    </view>
+    <view class="form-item">
+      <text class="form-label">人数</text>
+      <input class="form-input" placeholder="请输入人数" type="number" value="{{newGroupCount}}" bind:input="onNewGroupCountInput"/>
+    </view>
+    <view class="modal-btns">
+      <view class="modal-btn cancel-btn" bind:tap="onHideAddModal">取消</view>
+      <view class="modal-btn confirm-btn {{submitting ? 'disabled' : ''}}" bind:tap="onAddGroup">
+        {{submitting ? '添加中...' : '确认添加'}}
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- ========== 编辑弹窗 ========== -->
+<view class="modal-mask" wx:if="{{showEditModal}}" bind:tap="onMaskTap">
+  <view class="modal-box" catch:tap="onModalTap">
+    <view class="modal-title">编辑分组</view>
+    <view class="form-item">
+      <text class="form-label">分组名称</text>
+      <input class="form-input" placeholder="请输入分组名称" value="{{editGroupName}}" bind:input="onEditGroupNameInput" maxlength="20" focus="{{showEditModal}}"/>
+    </view>
+    <view class="form-item">
+      <text class="form-label">人数</text>
+      <input class="form-input" placeholder="请输入人数" type="number" value="{{editGroupCount}}" bind:input="onEditGroupCountInput"/>
+    </view>
+    <view class="modal-btns">
+      <view class="modal-btn cancel-btn" bind:tap="onHideEditModal">取消</view>
+      <view class="modal-btn confirm-btn {{submitting ? 'disabled' : ''}}" bind:tap="onUpdateGroup">
+        {{submitting ? '保存中...' : '保存修改'}}
+      </view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,185 @@
+<!-- pages/home/home.wxml -->
+<view class="container">
+
+  <!-- 顶部 header -->
+  <view class="top-bar">
+    <view class="top-left">
+      <view class="avatar-text" wx:if="{{isLogin}}">{{nickName ? nickName[0] : '?'}}</view>
+      <view class="user-info" wx:if="{{isLogin}}">
+        <text class="welcome">{{nickName || '未设置昵称'}}</text>
+        <text class="nick-hint" wx:if="{{!nickName}}" bind:tap="onShowNickModal">点击设置昵称</text>
+        <text class="nick-edit" wx:else bind:tap="onShowNickModal">修改</text>
+      </view>
+      <text class="welcome" wx:if="{{!isLogin}}">未登录</text>
+    </view>
+    <view class="top-right" wx:if="{{isLogin}}">
+      <view class="icon-btn" bind:tap="onRefresh">↻</view>
+    </view>
+  </view>
+
+  <!-- Tab 筛选 -->
+  <view class="tab-bar" wx:if="{{isLogin}}">
+    <view class="tab-item {{tab === 'all' ? 'active' : ''}}" data-tab="all" bind:tap="onTabChange">全部项目</view>
+    <view class="tab-item {{tab === 'mine' ? 'active' : ''}}" data-tab="mine" bind:tap="onTabChange">我创建的</view>
+  </view>
+
+  <!-- 未登录 -->
+  <view class="login-card" wx:if="{{!isLogin}}">
+    <text class="login-icon">📊</text>
+    <text class="login-tip">登录后即可创建和参与统计项目</text>
+    <button class="login-btn" bind:tap="onLogin">微信一键登录</button>
+  </view>
+
+  <!-- 加载中 -->
+  <view class="loading-wrap" wx:if="{{loading && isLogin}}">
+    <view class="spinner"></view>
+    <text class="loading-text">加载中...</text>
+  </view>
+
+  <!-- 项目列表 -->
+  <view class="project-list" wx:if="{{!loading && isLogin}}">
+
+    <!-- 操作按钮行 -->
+    <view class="action-row">
+      <view class="action-card create-card" bind:tap="onShowAddModal">
+        <text class="action-icon">＋</text>
+        <text class="action-label">新建统计</text>
+      </view>
+      <view class="action-card join-card" bind:tap="onShowJoinModal">
+        <text class="action-icon">⤵</text>
+        <text class="action-label">加入项目</text>
+      </view>
+    </view>
+
+    <!-- 空状态 -->
+    <view class="empty-state" wx:if="{{projects.length === 0}}">
+      <text class="empty-icon">📋</text>
+      <text class="empty-text">还没有统计项目</text>
+      <text class="empty-sub">点击「新建统计」创建，或「加入项目」参与他人统计</text>
+    </view>
+
+    <!-- 项目卡片 -->
+    <block wx:for="{{projects}}" wx:key="_id">
+      <view 
+        class="project-card"
+        wx:if="{{tab === 'all' || item.creatorOpenid === openid}}"
+      >
+        <!-- 点击主体进入详情 -->
+        <view class="project-main" bind:tap="onEnterProject" data-id="{{item._id}}" data-title="{{item.title}}">
+          <view class="project-header">
+            <view class="project-title">{{item.title}}</view>
+            <view class="project-badge {{item.creatorOpenid === openid ? 'badge-mine' : 'badge-joined'}}">
+              {{item.creatorOpenid === openid ? '我创建' : '已加入'}}
+            </view>
+          </view>
+          <view class="project-meta">
+            <text class="meta-item">创建者：{{item.creatorName}}</text>
+            <text class="meta-sep">·</text>
+            <text class="meta-item">{{item.memberOpenids ? item.memberOpenids.length : 1}} 人参与</text>
+          </view>
+        </view>
+
+        <!-- 操作行 -->
+        <view class="project-actions">
+          <!-- 分享按钮：触发操作菜单（复制码 / 微信分享） -->
+          <view 
+            class="proj-action-btn share-btn"
+            bind:tap="onShowShareMenu"
+            data-id="{{item._id}}"
+            data-title="{{item.title}}"
+            data-code="{{item.shareCode}}"
+          >分享</view>
+          <view 
+            class="proj-action-btn enter-btn"
+            bind:tap="onEnterProject"
+            data-id="{{item._id}}"
+            data-title="{{item.title}}"
+          >进入 →</view>
+          <view 
+            class="proj-action-btn delete-proj-btn"
+            wx:if="{{item.creatorOpenid === openid}}"
+            bind:tap="onDeleteProject"
+            data-id="{{item._id}}"
+            data-title="{{item.title}}"
+          >删除</view>
+        </view>
+      </view>
+    </block>
+
+  </view>
+
+  <view class="bottom-placeholder"></view>
+</view>
+
+<!-- ========== 新建统计项目弹窗 ========== -->
+<view class="modal-mask" wx:if="{{showAddModal}}" bind:tap="onMaskTap">
+  <view class="modal-box" catch:tap="onModalTap">
+    <view class="modal-title">新建统计项目</view>
+    <view class="form-item">
+      <text class="form-label">统计标题</text>
+      <input
+        class="form-input"
+        placeholder="例如：2024年会入场人数统计"
+        value="{{newTitle}}"
+        bind:input="onNewTitleInput"
+        maxlength="30"
+        focus="{{showAddModal}}"
+      />
+    </view>
+    <view class="modal-tip">创建后会生成一个分享码，其他人输入分享码即可加入参与统计</view>
+    <view class="modal-btns">
+      <view class="modal-btn cancel-btn" bind:tap="onHideAddModal">取消</view>
+      <view class="modal-btn confirm-btn {{submitting ? 'disabled' : ''}}" bind:tap="onCreateProject">
+        {{submitting ? '创建中...' : '立即创建'}}
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- ========== 加入项目弹窗 ========== -->
+<view class="modal-mask" wx:if="{{showJoinModal}}" bind:tap="onMaskTap">
+  <view class="modal-box" catch:tap="onModalTap">
+    <view class="modal-title">加入统计项目</view>
+    <view class="form-item">
+      <text class="form-label">分享码</text>
+      <input
+        class="form-input"
+        placeholder="请输入6位分享码"
+        value="{{joinCode}}"
+        bind:input="onJoinCodeInput"
+        maxlength="6"
+        focus="{{showJoinModal}}"
+      />
+    </view>
+    <view class="modal-tip">向项目成员获取分享码，即可加入该统计项目</view>
+    <view class="modal-btns">
+      <view class="modal-btn cancel-btn" bind:tap="onHideJoinModal">取消</view>
+      <view class="modal-btn confirm-btn {{submitting ? 'disabled' : ''}}" bind:tap="onJoinProject">
+        {{submitting ? '加入中...' : '确认加入'}}
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- ========== 设置昵称弹窗 ========== -->
+<view class="modal-mask" wx:if="{{showNickModal}}" bind:tap="onHideNickModal">
+  <view class="modal-box" catch:tap="onModalTap">
+    <view class="modal-title">设置昵称</view>
+    <view class="form-item">
+      <text class="form-label">你的昵称</text>
+      <input
+        class="form-input"
+        placeholder="输入昵称，方便其他人识别你"
+        value="{{nickInput}}"
+        bind:input="onNickInput"
+        maxlength="12"
+        focus="{{showNickModal}}"
+      />
+    </view>
+    <view class="modal-tip">昵称会显示在分组创建者信息中，其他成员可按昵称搜索你添加的分组</view>
+    <view class="modal-btns">
+      <view class="modal-btn cancel-btn" bind:tap="onHideNickModal">取消</view>
+      <view class="modal-btn confirm-btn" bind:tap="onSaveNickname">保存</view>
+    </view>
+  </view>
+</view>

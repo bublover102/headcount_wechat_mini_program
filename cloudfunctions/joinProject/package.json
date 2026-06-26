@@ -1,0 +1,9 @@
+{
+  "name": "joinProject",
+  "version": "1.0.0",
+  "description": "加入统计项目（绕过客户端权限限制）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

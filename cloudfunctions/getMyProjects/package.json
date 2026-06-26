@@ -1,0 +1,9 @@
+{
+  "name": "getMyProjects",
+  "version": "1.0.0",
+  "description": "获取我的项目列表（绕过客户端权限限制）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "deleteGroup",
+  "version": "1.0.0",
+  "description": "删除分组（仅创建者可删）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}
